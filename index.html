@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Miniapp d’anglais – 4e (oral)</title>
+  <style>
+    :root{
+      --bg:#0f172a; /* slate-900 */
+      --card:#111827ee; /* gray-900 */
+      --muted:#94a3b8; /* slate-400 */
+      --text:#e5e7eb; /* gray-200 */
+      --accent:#22c55e; /* green-500 */
+      --accent-2:#38bdf8; /* sky-400 */
+      --warn:#f59e0b; /* amber-500 */
+      --error:#ef4444; /* red-500 */
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,sans-serif;background:radial-gradient(1200px 600px at 10% -20%,#1f2937,transparent),
+      radial-gradient(1200px 600px at 110% 10%,#0b2a38,transparent),var(--bg);color:var(--text)}
+    .wrap{max-width:960px;margin:0 auto;padding:24px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
+    h1{font-size:clamp(20px,3vw,28px);margin:0}
+    .scorebox{display:flex;gap:12px;align-items:center;color:var(--muted)}
+    .score{background:#111827dd;border:1px solid #1f2937;border-radius:999px;padding:6px 12px}
+    .badge{border:1px dashed #334155;border-radius:10px;padding:4px 8px;font-size:12px}
+
+    .card{background:linear-gradient(180deg,#0b1220, #0a0f1a 60%);border:1px solid #1f2937;border-radius:20px;box-shadow:0 10px 30px #0006;padding:20px}
+
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    @media (max-width:800px){.row{grid-template-columns:1fr}}
+
+    label{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+    select,button{width:100%;padding:12px 14px;border-radius:12px;border:1px solid #1f2937;background:#0b1220;color:var(--text);outline:none}
+    select:focus,button:focus{border-color:#334155}
+    button.primary{background:linear-gradient(90deg,var(--accent),#16a34a);border:none;color:#06250f;font-weight:700}
+    button.secondary{border-color:#334155}
+    button.warning{background:linear-gradient(90deg,var(--warn),#d97706);border:none;color:#181204;font-weight:700}
+    button:disabled{opacity:.5;cursor:not-allowed}
+
+    .target{font-size:clamp(18px,2.6vw,24px);line-height:1.35;margin:8px 0 0 0}
+    .hint{color:var(--muted);font-size:13px;margin-top:4px}
+    .meter{height:14px;background:#0b1220;border:1px solid #1f2937;border-radius:999px;overflow:hidden}
+    .meter>span{display:block;height:100%;background:linear-gradient(90deg,var(--accent-2),#22c55e);width:0%}
+
+    .transcript{min-height:48px;display:flex;align-items:center;padding:12px;border-radius:12px;border:1px dashed #334155;color:#cbd5e1}
+    .feedback{display:flex;align-items:center;gap:10px}
+    .emoji{font-size:28px}
+
+    .grid-buttons{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px}
+    .small{font-size:12px;color:var(--muted)}
+    .footer{margin-top:18px;color:var(--muted);font-size:12px;text-align:center}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Speak & Earn — Miniapp d’anglais (4ᵉ)</h1>
+      <div class="scorebox">
+        <div class="score" id="score">Score : 0</div>
+        <div class="badge" id="streak">🔥 Série : 0</div>
+        <div class="badge" id="level">🎖️ Niveau : 1</div>
+      </div>
+    </header>
+
+    <div class="card" role="region" aria-label="Paramètres et lancement">
+      <div class="row">
+        <div>
+          <label for="theme">Thème</label>
+          <select id="theme">
+            <option value="intro">Se présenter</option>
+            <option value="school">École</option>
+            <option value="hobbies">Loisirs</option>
+            <option value="restaurant">Au restaurant</option>
+            <option value="travel">Voyage</option>
+          </select>
+        </div>
+        <div>
+          <label for="difficulty">Difficulté</label>
+          <select id="difficulty">
+            <option value="easy">Facile</option>
+            <option value="medium" selected>Moyen</option>
+            <option value="hard">Avancé</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid-buttons">
+        <button id="btnStart" class="primary">🎯 Nouvelle phrase</button>
+        <button id="btnListen" class="secondary">🔊 Écouter</button>
+        <button id="btnSpeak" class="warning">🎙️ Parler</button>
+      </div>
+      <p class="hint small">Conseil : clique sur "Écouter" pour entendre la phrase en anglais, puis sur "Parler" et répète le plus fidèlement possible.</p>
+    </div>
+
+    <div class="card" role="region" aria-label="Jeu de répétition">
+      <p class="small" id="status">Prêt·e ? Lance une nouvelle phrase.</p>
+      <h2 class="sr-only">Phrase cible</h2>
+      <div class="target" id="target">—</div>
+      <div class="hint" id="hint"></div>
+
+      <div style="margin:14px 0">
+        <div class="meter" aria-label="Similarité avec la phrase attendue" aria-live="polite"><span id="meterFill"></span></div>
+      </div>
+
+      <div class="feedback">
+        <div class="emoji" id="emoji">🙂</div>
+        <div>
+          <div class="transcript" id="transcript">Ta transcription apparaîtra ici…</div>
+          <div class="small" id="scoreMsg"></div>
+        </div>
+      </div>
+    </div>
+
+    <p class="footer">Fonctionne de préférence dans Chrome/Edge sur ordinateur ou Android. iOS/Safari limite parfois la reconnaissance vocale.</p>
+  </div>
+
+  <script>
+  // ==========================
+  // Données pédagogiques
+  // ==========================
+  const BANK = {
+    intro: {
+      easy: [
+        {t:"My name is Emma.", hint:"Je m'appelle Emma."},
+        {t:"I am twelve years old.", hint:"J'ai douze ans."},
+        {t:"I live in Paris.", hint:"J'habite à Paris."},
+        {t:"I have one brother.", hint:"J'ai un frère."}
+      ],
+      medium: [
+        {t:"I’m in eighth grade.", hint:"Je suis en 4e."},
+        {t:"I like reading fantasy books.", hint:"J'aime lire des livres fantastiques."},
+        {t:"My favorite subject is English.", hint:"Ma matière préférée est l'anglais."},
+        {t:"At the weekend, I hang out with friends.", hint:"Le week‑end, je sors avec des amis."}
+      ],
+      hard: [
+        {t:"I would like to improve my pronunciation.", hint:"Je voudrais améliorer ma prononciation."},
+        {t:"Sometimes I get nervous when I speak.", hint:"Parfois je suis nerveuse quand je parle."},
+        {t:"I’m learning new words every day.", hint:"J'apprends de nouveaux mots chaque jour."}
+      ]
+    },
+    school: {
+      easy: [
+        {t:"I go to school by bus.", hint:"Je vais à l'école en bus."},
+        {t:"Classes start at eight o’clock.", hint:"Les cours commencent à huit heures."}
+      ],
+      medium: [
+        {t:"We have a science test on Friday.", hint:"Nous avons un contrôle de sciences vendredi."},
+        {t:"Please, can you repeat the question?", hint:"Peux-tu répéter la question ?"}
+      ],
+      hard: [
+        {t:"I need to finish my history assignment.", hint:"Je dois terminer mon devoir d'histoire."},
+        {t:"Group projects help us learn to collaborate.", hint:"Les projets de groupe nous apprennent à collaborer."}
+      ]
+    },
+    hobbies: {
+      easy: [
+        {t:"I play the guitar.", hint:"Je joue de la guitare."},
+        {t:"I love drawing in my notebook.", hint:"J'adore dessiner dans mon cahier."}
+      ],
+      medium: [
+        {t:"I usually watch films with my family.", hint:"Je regarde d'habitude des films avec ma famille."},
+        {t:"I go swimming twice a week.", hint:"Je vais nager deux fois par semaine."}
+      ],
+      hard: [
+        {t:"Photography helps me see details.", hint:"La photo m'aide à voir les détails."},
+        {t:"I’m trying to learn skateboard tricks.", hint:"J'essaie d'apprendre des figures de skate."}
+      ]
+    },
+    restaurant: {
+      easy: [
+        {t:"I would like a pizza, please.", hint:"Je voudrais une pizza, s'il vous plaît."},
+        {t:"Can I have water, please?", hint:"Puis-je avoir de l'eau, s'il vous plaît ?"}
+      ],
+      medium: [
+        {t:"Could we have the bill, please?", hint:"Pourrions-nous avoir l'addition, s'il vous plaît ?"},
+        {t:"Do you have any vegetarian dishes?", hint:"Avez-vous des plats végétariens ?"}
+      ],
+      hard: [
+        {t:"I’m allergic to peanuts.", hint:"Je suis allergique aux cacahuètes."},
+        {t:"The soup is a bit too salty.", hint:"La soupe est un peu trop salée."}
+      ]
+    },
+    travel: {
+      easy: [
+        {t:"Where is the train station?", hint:"Où est la gare ?"},
+        {t:"I need a ticket to London.", hint:"J'ai besoin d'un billet pour Londres."}
+      ],
+      medium: [
+        {t:"How long does the journey take?", hint:"Le trajet dure combien de temps ?"},
+        {t:"Is this seat taken?", hint:"Ce siège est-il pris ?"}
+      ],
+      hard: [
+        {t:"Our flight has been delayed.", hint:"Notre vol a été retardé."},
+        {t:"Could you recommend a nice museum?", hint:"Pouvez-vous recommander un bon musée ?"}
+      ]
+    }
+  };
+
+  // ==========================
+  // Utilitaires
+  // ==========================
+  const $ = (s)=>document.querySelector(s);
+  const rand = (arr)=>arr[Math.floor(Math.random()*arr.length)];
+  const normalize = (s)=>s.toLowerCase().replace(/[^a-z\s']/g,"").replace(/\s+/g," ").trim();
+
+  // Levenshtein distance
+  function levenshtein(a,b){
+    a = normalize(a); b = normalize(b);
+    const m=a.length, n=b.length;
+    if(!m) return n; if(!n) return m;
+    const dp = new Array(n+1);
+    for(let j=0;j<=n;j++) dp[j]=j;
+    for(let i=1;i<=m;i++){
+      let prev=dp[0]; dp[0]=i;
+      for(let j=1;j<=n;j++){
+        const tmp=dp[j];
+        const cost = a[i-1]===b[j-1]?0:1;
+        dp[j]=Math.min(dp[j]+1, dp[j-1]+1, prev+cost);
+        prev=tmp;
+      }
+    }
+    return dp[n];
+  }
+  function similarity(ref, hyp){
+    ref = normalize(ref); hyp = normalize(hyp);
+    const maxLen = Math.max(ref.length, hyp.length) || 1;
+    const dist = levenshtein(ref, hyp);
+    return Math.max(0, 1 - dist / maxLen); // 0..1
+  }
+
+  // ==========================
+  // État du jeu
+  // ==========================
+  let state = {
+    current:null,
+    score: Number(localStorage.getItem('score')||0),
+    streak: Number(localStorage.getItem('streak')||0),
+    level: Number(localStorage.getItem('level')||1),
+    voice:null,
+  };
+  function persist(){
+    localStorage.setItem('score', state.score);
+    localStorage.setItem('streak', state.streak);
+    localStorage.setItem('level', state.level);
+  }
+
+  function updateHud(){
+    $('#score').textContent = `Score : ${state.score}`;
+    $('#streak').textContent = `🔥 Série : ${state.streak}`;
+    $('#level').textContent = `🎖️ Niveau : ${state.level}`;
+  }
+
+  // ==========================
+  // Synthèse vocale (TTS)
+  // ==========================
+  function chooseVoice(){
+    const voices = speechSynthesis.getVoices();
+    // Préfère une voix en-GB/en-US féminine si possible
+    const pref = voices.find(v=>/en-(GB|US)/.test(v.lang) && /Female|Google UK English Female|Jenny|Samantha|Victoria/i.test(v.name))
+              || voices.find(v=>/en-/.test(v.lang)) || voices[0];
+    state.voice = pref || null;
+  }
+  speechSynthesis.onvoiceschanged = chooseVoice;
+  chooseVoice();
+
+  function speak(text){
+    if(!window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-GB';
+    if(state.voice) u.voice = state.voice;
+    u.rate = 0.95; u.pitch = 1.02;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  }
+
+  // ==========================
+  // Reconnaissance vocale (ASR)
+  // ==========================
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null;
+  if(SR){
+    rec = new SR();
+    rec.lang = 'en-GB';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+  }
+
+  function unsupported(){
+    return !rec;
+  }
+
+  // ==========================
+  // Logique principale
+  // ==========================
+  function newPrompt(){
+    const theme = $('#theme').value;
+    const diff = $('#difficulty').value;
+    const pool = BANK[theme][diff];
+    state.current = rand(pool);
+    $('#target').textContent = state.current.t;
+    $('#hint').textContent = `FR : ${state.current.hint}`;
+    $('#transcript').textContent = 'Ta transcription apparaîtra ici…';
+    $('#meterFill').style.width = '0%';
+    $('#emoji').textContent = '🙂';
+    $('#scoreMsg').textContent = '';
+    $('#status').textContent = 'Écoute la phrase, puis répète-la.';
+  }
+
+  function evaluate(hyp){
+    const ref = state.current?.t || '';
+    const s = similarity(ref, hyp);
+    const pct = Math.round(s*100);
+    $('#meterFill').style.width = pct + '%';
+    $('#transcript').textContent = hyp || '(aucune voix détectée)';
+
+    let gained = 0; let msg='';
+    if(pct >= 90){
+      $('#emoji').textContent = '🌟';
+      gained = 5; msg = 'Excellent ! +5 pts';
+      state.streak++;
+    } else if(pct >= 75){
+      $('#emoji').textContent = '😺';
+      gained = 3; msg = 'Bien joué ! +3 pts';
+      state.streak++;
+    } else if(pct >= 55){
+      $('#emoji').textContent = '🙂';
+      gained = 1; msg = 'Pas mal ! +1 pt';
+      state.streak = 0; // reset to encourage précision
+    } else {
+      $('#emoji').textContent = '🤔';
+      gained = 0; msg = 'Réessaie, concentre-toi sur les sons clés.';
+      state.streak = 0;
+    }
+
+    state.score += gained;
+
+    // progression de niveau simple
+    if(state.score >= state.level*30){
+      state.level++;
+      msg += ` • Niveau ${state.level} !`;
+    }
+
+    persist();
+    updateHud();
+    $('#scoreMsg').textContent = `${pct}% de similarité. ${msg}`;
+  }
+
+  // ==========================
+  // Événements UI
+  // ==========================
+  $('#btnStart').addEventListener('click', newPrompt);
+  $('#btnListen').addEventListener('click', ()=>{
+    if(!state.current){ newPrompt(); }
+    if(state.current){ speak(state.current.t); }
+  });
+  $('#btnSpeak').addEventListener('click', ()=>{
+    if(unsupported()){
+      alert("La reconnaissance vocale n'est pas prise en charge sur ce navigateur. Essaie Chrome/Edge de préférence.");
+      return;
+    }
+    if(!state.current){ newPrompt(); }
+    $('#status').textContent = '🎙️ Parle maintenant…';
+    try{
+      rec.abort && rec.abort();
+    }catch(e){}
+    rec.start();
+  });
+
+  if(rec){
+    rec.onresult = (e)=>{
+      const hyp = e.results[0][0].transcript;
+      $('#status').textContent = '✅ Reçu !';
+      evaluate(hyp);
+    };
+    rec.onerror = (e)=>{
+      $('#status').textContent = 'Erreur micro : ' + (e.error||'inconnue');
+    };
+    rec.onend = ()=>{
+      // rien
+    };
+  } else {
+    $('#status').textContent = "Ton navigateur ne supporte pas la reconnaissance vocale. Utilise Chrome/Edge si possible.";
+  }
+
+  // Init HUD
+  updateHud();
+  </script>
+</body>
+</html>
